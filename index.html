@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Диаграмма личности</title>
+
+  <!-- Montserrat -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg:#ffffff;
+      --ink:#0f172a;
+      --muted:#6b7280;
+      --line:#e5e7eb;
+      --accent:#2563eb; /* синий акцент */
+      --grid:#e5e7eb;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      color:var(--ink);
+      background:var(--bg);
+      font-family:"Montserrat", ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      font-size:15.5px; line-height:1.5;
+      -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+      print-color-adjust: exact; -webkit-print-color-adjust: exact;
+    }
+
+    header{
+      padding:22px 20px 8px;
+      text-align:center;
+    }
+    h1{
+      margin:0 0 6px;
+      font-weight:600;
+      letter-spacing:.1px;
+      font-size:clamp(20px,3vw,26px);
+    }
+    header p{
+      margin:0 auto 10px;
+      color:var(--muted);
+      max-width:720px;
+      font-size:14px;
+    }
+
+    .container{
+      display:grid;
+      grid-template-columns: minmax(280px,1.1fr) minmax(300px,1fr);
+      gap:18px;
+      padding:14px 20px 24px;
+      align-items:start;
+    }
+    .panel{
+      background:#fff;
+      border:1px solid var(--line);
+      border-radius:12px;
+    }
+    .chart-panel{padding:12px}
+    .controls{padding:10px}
+    .chart-wrap{
+      display:flex; align-items:center; justify-content:center;
+      padding:8px;
+    }
+    svg{max-width:100%; height:auto; display:block}
+
+    /* Controls */
+    .rows{display:grid; gap:10px}
+    .row{
+      display:grid; gap:8px; padding:10px 10px 12px;
+      border:1px solid var(--line); border-radius:10px;
+    }
+    .name{display:flex; gap:8px; align-items:center}
+    .name input[type="text"]{
+      width:100%; border:1px solid var(--line); border-radius:8px;
+      padding:9px 10px; outline:none; font-size:14px;
+    }
+    .name input[type="text"]:focus{border-color:var(--accent)}
+    .slider{
+      display:grid; grid-template-columns: 1fr auto; gap:10px; align-items:center;
+    }
+    .slider label{color:var(--muted); font-size:13px}
+    .slider output{
+      min-width:2ch; text-align:right; font-variant-numeric: tabular-nums; font-weight:600; color:#111827;
+    }
+    input[type="range"]{
+      -webkit-appearance:none; appearance:none;
+      width:100%; height:28px; background:transparent;
+    }
+    input[type="range"]::-webkit-slider-runnable-track{
+      height:6px; border-radius:999px; background:#e5e7eb;
+    }
+    input[type="range"]::-moz-range-track{
+      height:6px; border-radius:999px; background:#e5e7eb;
+    }
+    input[type="range"]::-webkit-slider-thumb{
+      -webkit-appearance:none; appearance:none;
+      margin-top:-6px; width:18px; height:18px; border-radius:50%;
+      background:#fff; border:2px solid var(--accent); cursor:pointer;
+    }
+    input[type="range"]::-moz-range-thumb{
+      width:16px; height:16px; border-radius:50%;
+      background:#fff; border:2px solid var(--accent); cursor:pointer;
+    }
+
+    .footer-actions{
+      display:flex; gap:8px; justify-content:flex-end; padding:10px 2px 2px;
+    }
+    button{
+      padding:9px 12px; border-radius:9px; border:1px solid var(--line); background:#fff;
+      cursor:pointer; transition: background .15s;
+      font-family:inherit; font-weight:500;
+    }
+    button:hover{background:#f9fafb}
+    button.primary{
+      color:#fff; background:var(--accent); border-color:var(--accent);
+    }
+
+    /* SVG styling (минимализм) */
+    .grid-line{stroke:var(--grid); stroke-width:1}
+    .grid-line.light{opacity:.6}
+    .data-fill{ fill: #2563eb; fill-opacity:.12; }
+    .data-stroke{ stroke:#2563eb; stroke-width:2; fill:none; }
+    .point{ fill:#2563eb; stroke:#fff; stroke-width:2; r:4 }
+    .label{ font-size:11px; fill:#111827; paint-order:stroke; stroke:#fff; stroke-width:3; stroke-linejoin:round; }
+
+    /* Summary (для печати) */
+    .summary{ padding:14px; }
+    .summary h2{
+      margin:0 0 8px; font-size:16px; font-weight:600;
+    }
+    .summary-table{
+      width:100%; border-collapse:collapse; font-size:14px;
+      border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+    }
+    .summary-table th, .summary-table td{
+      padding:8px 6px; border-bottom:1px solid #f1f5f9; text-align:left;
+    }
+    .summary-table td:last-child{ text-align:right; font-weight:600 }
+
+    /* Печать в PDF */
+    .no-print{ }
+    .print-only{ display:none }
+    @media print{
+      @page{ size: A4 portrait; margin: 12mm }
+      header p{ display:none }
+      .container{ grid-template-columns: 1fr; gap:10mm; padding:0 0 0 }
+      .panel{ border:none; border-radius:0 }
+      .controls.no-print{ display:none !important }
+      .footer-actions.no-print{ display:none !important }
+      .print-only{ display:block !important }
+      .chart-panel{ padding:0 }
+      .summary{ break-inside: avoid }
+    }
+
+    @media (max-width: 960px){
+      .container{grid-template-columns: 1fr;}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Диаграмма личности</h1>
+    <p>Подпишите 8 секторов и задайте каждому оценку от 1 до 10.</p>
+  </header>
+
+  <div class="container">
+    <section class="panel chart-panel">
+      <div class="chart-wrap">
+        <!-- ViewBox больше, чем основной радиус, чтобы подписи не обрезались -->
+        <svg id="chart" role="img" aria-label="Диаграмма личности (8 секторов)">
+          <!-- Диаграмма создаётся скриптом -->
+        </svg>
+      </div>
+    </section>
+
+    <section class="panel controls no-print">
+      <div class="rows" id="rows"></div>
+      <div class="footer-actions no-print">
+        <button type="button" id="reset">Сбросить</button>
+        <button type="button" id="randomize">Случайные оценки</button>
+        <button type="button" class="primary" id="downloadPDF">Сохранить в PDF</button>
+      </div>
+    </section>
+
+    <!-- Краткая сводка для печати -->
+    <section class="panel summary print-only">
+      <h2>Сводка оценок</h2>
+      <table class="summary-table">
+        <tbody id="summaryBody"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <script>
+    // Параметры
+    const N = 8;
+    const maxScore = 10;
+    const minScore = 1;
+    const R = 200;           // внешний радиус диаграммы
+    const labelOffset = 30;  // отступ подписей от круга
+    const safeMargin = 80;   // доп. поле для текста и печати
+
+    const defaultLabels = Array.from({length: N}, (_, i) => `Сфера ${i+1}`);
+    const defaultScores = Array.from({length: N}, () => 5);
+
+    const state = {
+      labels: [...defaultLabels],
+      scores: [...defaultScores],
+    };
+
+    // Утилиты
+    const $ = sel => document.querySelector(sel);
+    const $$ = sel => Array.from(document.querySelectorAll(sel));
+    const toRad = deg => deg * Math.PI / 180;
+    const angleAt = i => -90 + (360 / N) * i; // старт сверху
+
+    // Построение UI
+    const rowsContainer = $('#rows');
+    function buildRows(){
+      rowsContainer.innerHTML = '';
+      for (let i = 0; i < N; i++){
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.dataset.index = i;
+
+        row.innerHTML = `
+          <div class="name">
+            <input class="name-input" type="text" value="${state.labels[i]}" placeholder="Название сектора №${i+1}" />
+          </div>
+          <div class="slider">
+            <label class="range-label" for="r${i}">${state.labels[i]}</label>
+            <output class="out" for="r${i}">${state.scores[i]}</output>
+            <input class="range" id="r${i}" type="range" min="${minScore}" max="${maxScore}" step="1" value="${state.scores[i]}" aria-label="${state.labels[i]}">
+          </div>
+        `;
+
+        const inputName = row.querySelector('.name-input');
+        const range = row.querySelector('.range');
+        const label = row.querySelector('.range-label');
+        const out = row.querySelector('.out');
+
+        inputName.addEventListener('input', e => {
+          const v = e.target.value.trim() || `Сфера ${i+1}`;
+          state.labels[i] = v;
+          label.textContent = v;
+          range.setAttribute('aria-label', v);
+          updateLabels();
+          updateSummary();
+        });
+
+        range.addEventListener('input', e => {
+          const val = Math.max(minScore, Math.min(maxScore, parseInt(e.target.value || minScore, 10)));
+          state.scores[i] = val;
+          out.value = val;
+          out.textContent = val;
+          updateData();
+          updateSummary();
+        });
+
+        rowsContainer.appendChild(row);
+      }
+    }
+
+    // SVG
+    const svg = $('#chart');
+    const NS = 'http://www.w3.org/2000/svg';
+    const mk = (tag, attrs={}) => {
+      const el = document.createElementNS(NS, tag);
+      for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
+      return el;
+    };
+
+    const gRings = mk('g');
+    const gRadials = mk('g');
+    const gData = mk('g');
+    const gLabels = mk('g');
+
+    const fillPath = mk('polygon', {class: 'data-fill'});
+    const strokePath = mk('polyline', {class: 'data-stroke'});
+    const pointEls = [];
+    const labelEls = [];
+
+    function buildChart(){
+      // динамический viewBox с запасом
+      const size = R + labelOffset + safeMargin;
+      svg.setAttribute('viewBox', `${-size} ${-size} ${2*size} ${2*size}`);
+
+      // Кольца
+      for (let r = R/10; r <= R; r += R/10){
+        const c = mk('circle', {cx:0, cy:0, r: r, class:'grid-line light'});
+        gRings.appendChild(c);
+      }
+
+      // Радиальные линии
+      for (let i = 0; i < N; i++){
+        const a = toRad(angleAt(i));
+        const x = Math.cos(a) * R, y = Math.sin(a) * R;
+        const line = mk('line', {x1:0,y1:0,x2:x,y2:y, class:'grid-line'});
+        gRadials.appendChild(line);
+      }
+
+      // Данные
+      gData.appendChild(fillPath);
+      gData.appendChild(strokePath);
+      for (let i = 0; i < N; i++){
+        const dot = mk('circle', {r:4, class:'point'});
+        pointEls.push(dot);
+        gData.appendChild(dot);
+      }
+
+      // Подписи
+      for (let i = 0; i < N; i++){
+        const txt = mk('text', {class:'label'});
+        labelEls.push(txt);
+        gLabels.appendChild(txt);
+      }
+
+      svg.appendChild(gRings);
+      svg.appendChild(gRadials);
+      svg.appendChild(gData);
+      svg.appendChild(gLabels);
+
+      updateData();
+      updateLabels();
+    }
+
+    function updateData(){
+      const pts = [];
+      for (let i = 0; i < N; i++){
+        const a = toRad(angleAt(i));
+        const ratio = Math.max(minScore, Math.min(maxScore, +state.scores[i])) / maxScore;
+        const r = ratio * R;
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        pts.push([x, y]);
+      }
+      const pointsAttr = pts.map(([x,y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
+      fillPath.setAttribute('points', pointsAttr);
+      strokePath.setAttribute('points', pointsAttr + ' ' + pointsAttr.split(' ')[0]);
+
+      pts.forEach(([x,y], i) => {
+        pointEls[i].setAttribute('cx', x);
+        pointEls[i].setAttribute('cy', y);
+      });
+    }
+
+    function updateLabels(){
+      for (let i = 0; i < N; i++){
+        const a = toRad(angleAt(i));
+        const x = Math.cos(a) * (R + labelOffset);
+        const y = Math.sin(a) * (R + labelOffset);
+        const anchor = Math.abs(Math.cos(a)) < 0.3 ? 'middle' : (Math.cos(a) > 0 ? 'start' : 'end');
+        labelEls[i].setAttribute('x', x);
+        labelEls[i].setAttribute('y', y);
+        labelEls[i].setAttribute('text-anchor', anchor);
+        labelEls[i].textContent = state.labels[i];
+      }
+    }
+
+    // Сводка
+    const summaryBody = $('#summaryBody');
+    function updateSummary(){
+      summaryBody.innerHTML = '';
+      for (let i = 0; i < N; i++){
+        const tr = document.createElement('tr');
+        const tdName = document.createElement('td');
+        const tdVal = document.createElement('td');
+        tdName.textContent = state.labels[i];
+        tdVal.textContent = `${state.scores[i]} / ${maxScore}`;
+        tr.appendChild(tdName);
+        tr.appendChild(tdVal);
+        summaryBody.appendChild(tr);
+      }
+    }
+
+    // Кнопки
+    $('#reset').addEventListener('click', () => {
+      state.labels = [...defaultLabels];
+      state.scores = [...defaultScores];
+      buildRows();
+      updateData();
+      updateLabels();
+      updateSummary();
+    });
+
+    $('#randomize').addEventListener('click', () => {
+      state.scores = state.scores.map(() => Math.floor(Math.random() * (maxScore - minScore + 1)) + minScore);
+      $$('.row').forEach((row, i) => {
+        const range = row.querySelector('.range');
+        const out = row.querySelector('.out');
+        range.value = state.scores[i];
+        out.value = state.scores[i];
+        out.textContent = state.scores[i];
+      });
+      updateData();
+      updateSummary();
+    });
+
+    $('#downloadPDF').addEventListener('click', () => {
+      window.print();
+    });
+
+    // Инициализация
+    buildRows();
+    buildChart();
+    updateSummary();
+  </script>
+</body>
+</html>
